@@ -74,7 +74,10 @@ struct Point {
         return neighbours(Box::from(grid), nb_dir);
     }
     template<class T> auto value_on(const T& grid) {
-        return grid.at(y).at(x);
+        using R = std::decay_t<decltype(grid[y][x])>;
+        if (y < grid.size() && x < grid[0].size())
+            return optional<R>{grid[y][x]};
+        return optional<R>{nullopt};
     }
 
     Point operator=(const Point& rhs) { y=rhs.y; x=rhs.x; return *this; }
