@@ -6,6 +6,7 @@
 #include <map>
 #include <vector>
 
+template<typename T = long>
 struct Point;
 
 struct Box {
@@ -18,7 +19,7 @@ struct Box {
             .xmin = 0, .xmax = static_cast<long>(grid[0].size()) - 1 };
     };
 
-    static Box from(const Point& p1, const Point& p2);
+    static Box from(const Point<>& p1, const Point<>& p2);
 
     bool is_overlaps(const Box& rhs) {
         return xmax >= rhs.xmin && xmin <= rhs.xmax && ymax >= rhs.ymin && ymin <= rhs.ymax;
@@ -39,25 +40,26 @@ struct Box {
 
 inline const Box Box::inf = Box{ .ymin = LONG_MIN, .ymax = LONG_MAX, .xmin = LONG_MIN, .xmax = LONG_MAX };
 
+template <typename T>
 struct Point {
-    long y, x;
+    T y, x;
     enum nb_dir_t { STRAIGHT, ALL };
-    static const std::map<std::string, const Point> dirs;
-    static const std::map<std::string, const Point> straight_dirs;
+    static const std::map<std::string, const Point<>> dirs;
+    static const std::map<std::string, const Point<>> straight_dirs;
 
     Point() : y{0}, x{0} {};
-    Point(const long _y, const long _x) : y{_y}, x{_x} {};
+    Point(const T _y, const T _x) : y{_y}, x{_x} {};
     Point(const Point& rhs) : y{rhs.y}, x{rhs.x} {};
     Point(const std::string& dir) { *this = dirs.at(dir); };
     Point(const char* dir) { *this = dirs.at(dir); };
     Point(const char dir) { *this = dirs.at(std::string{dir}); };
 
     bool is_valid(const Box &box) const { return box.ymin <= y && y <= box.ymax && box.xmin <= x && x <= box.xmax; }
-    long mdist(void) const { return labs(y) + labs(x); }
+    T mdist(void) const { return labs(y) + labs(x); }
     double edist(void) const { return sqrt(y * y + x * x); }
-    long mdist(const Point& rhs) const { return labs(y - rhs.y) + labs(x - rhs.x); }
+    T mdist(const Point& rhs) const { return labs(y - rhs.y) + labs(x - rhs.x); }
     double edist(const Point& rhs) const {
-        long _y = y - rhs.y, _x = x - rhs.x;
+        T _y = y - rhs.y, _x = x - rhs.x;
         return sqrt(_y * _y + _x * _x);
     }
     std::vector<Point> neighbours(const Box &box, nb_dir_t nb_dir = ALL) const {
@@ -69,15 +71,22 @@ struct Point {
         return neighbours;
     }
 
-    template <class T> bool is_valid_on(const T& grid) const { return is_valid(Box::from(grid)); }
-    template <class T> std::vector<Point> neighbours_on(const T& grid, nb_dir_t nb_dir = ALL) const {
+    template <class U> bool is_valid_on(const U& grid) const { return is_valid(Box::from(grid)); }
+    template <class U> std::vector<Point> neighbours_on(const U& grid, nb_dir_t nb_dir = ALL) const {
         return neighbours(Box::from(grid), nb_dir);
     }
-    template<class T> auto value_on(const T& grid) {
+
+    template<class U> auto value_on(const U& grid) const {
         using R = std::decay_t<decltype(grid[y][x])>;
         if (y < grid.size() && x < grid[0].size())
-            return optional<R>{grid[y][x]};
-        return optional<R>{nullopt};
+            return std::optional<R>{grid[y][x]};
+        return std::optional<R>{std::nullopt};
+    }
+
+    template<class U> void set_value_on(U& grid, std::decay_t<decltype(grid[y][x])> value) {
+        if (y < grid.size() && x < grid[0].size())
+            throw std::runtime_error("trying to set outside of grid");
+        grid[y][x] = value;
     }
 
     Point operator=(const Point& rhs) { y=rhs.y; x=rhs.x; return *this; }
@@ -92,27 +101,35 @@ struct Point {
         throw;
     }
     Point operator*=(const char d) { *this = *this * d; return *this; }
-    Point operator*(const long n) const { return {n * y, n * x}; } // scale point
-    Point operator*=(const long n) { *this = *this * n; return *this; }
+
+    Point operator*(const T n) const { return {y * n, x * n}; } // scale point
+    Point operator*=(const T n) { *this = *this * n; return *this; }
+
+    Point operator/(const T n) const { return {y / n, x / n}; } // scale point
+    Point operator/=(const T n) { *this = *this / n; return *this; }
 
     bool operator==(const Point& rhs) const { return y == rhs.y && x == rhs.x; }
     bool operator<(const Point& rhs) const {
         return y < rhs.y || (y == rhs.y && x < rhs.x);
     }
 
+    auto operator<=>(const Point&) const = default;
+
     friend std::ostream& operator<<(std::ostream& os, const Point& rhs) {
         return os << "(" << rhs.y << ", " << rhs.x << ")";
     }
 };
 
-inline const std::map<std::string , const Point>Point::dirs = {
+template<>
+inline const std::map<std::string , const Point<>>Point<>::dirs = {
         {"E", {0,1}}, {"W", {0,-1}}, {"N", {-1,0}}, {"S", {1,0}},
         {"NE", {-1,1}}, {"SE", {1,1}}, {"NW", {-1,-1}}, {"SW", {1,-1}} };
 
-inline const std::map<std::string, const Point>Point::straight_dirs =
+template<>
+inline const std::map<std::string, const Point<>>Point<>::straight_dirs =
     {{"N", {-1,0}}, {"E", {0,1}}, {"S", {1,0}}, {"W", {0,-1}}};
 
-Box Box::from(const Point& p1, const Point& p2) {
+Box Box::from(const Point<>& p1, const Point<>& p2) {
     return { .ymin = std::min(p1.y, p2.y), .ymax = std::max(p1.y, p2.y),
         .xmin = std::min(p1.x, p2.x), .xmax = std::max(p1.x, p2.x) };
 };
